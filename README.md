@@ -1,43 +1,30 @@
 # Mazain Solution — Student Portal
 
-Monorepo for `student.mazainsolution.com` and the new admin pages that get
-merged into `portal.mazainsolution.com`. See the full build guide for the
-complete spec — this README just covers setup and where things stand.
+React + TypeScript + Vite + Supabase (Postgres, Auth, Edge Functions) student portal with a separate admin-pages app, sharing one set of backend functions.
 
 ## Structure
 
-```
-student-app/       -> deploys as its own site: student.mazainsolution.com
-admin-pages/        -> merged into the existing portal later (Arslan)
-supabase/functions/  -> Edge Functions shared by both frontends
-supabase/database/schema.sql -> run this in your own dev Supabase project
-```
+student-app/ → student-facing app (deploys as student.mazainsolution.com)
+admin-pages/ → admin tools (merges into portal.mazainsolution.com later)
+supabase/ → shared Edge Functions + database schema
 
 ## Setup
 
-1. Create your own free Supabase project.
-2. Open the SQL Editor and run `supabase/database/schema.sql` — this
-   creates all 7 tables (4 existing + 3 new) and seeds one test student
-   (`ali.raza`).
-3. In the Supabase dashboard, add an Edge Function secret
-   `STUDENT_SESSION_JWT_SECRET` (any long random string) — `student-login`
-   uses it to sign session tokens.
-4. `cd student-app && cp .env.example .env` and fill in your project's URL
-   and anon key from Project Settings -> API.
-5. `npm install && npm run dev` inside `student-app/`.
-6. Deploy the Edge Functions with the Supabase CLI:
-   `supabase functions deploy student-login` (repeat per function as each
-   phase builds it).
+1. Create a Supabase project (your own, for dev).
+2. Run the schema — Supabase Dashboard → SQL Editor → paste and run supabase/database/schema.sql.
+3. Set one secret — Dashboard → Edge Functions → Manage secrets → add STUDENT_SESSION_JWT_SECRET (any long random string).
+4. Env files — in both student-app/ and admin-pages/, run: cp .env.example .env
+   Then fill in VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY from Project Settings → API.
+5. Install & run each app:
+   cd student-app && npm install && npm run dev     (localhost:5173)
+   cd admin-pages && npm install && npm run dev      (localhost:5174)
+6. Deploy Edge Functions:
+   npx supabase functions deploy <function-name> --project-ref <your-ref>
+   Important: after deploying any function for the first time, go to Dashboard → Edge Functions → that function → Settings → turn off "Enforce JWT Verification". Every function does its own auth check in code, so the platform's check is redundant and actually breaks things (CORS preflights fail if it's left on). This has to be done manually per function — it doesn't always take effect from config.toml alone.
+7. Create a test admin login — Dashboard → Authentication → Users → Add user (any email/password) — used to sign into admin-pages.
 
-## Phase status
+## Notes
 
-- [x] Phase 1 — Login & session (this commit)
-- [ ] Phase 2 — Profile & attendance
-- [x] Phase 3 — Courses, fees & due-date alerts
-- [ ] Phase 4 — Edit-request workflow
-- [ ] Phase 5 — Admin login management & certificate issuing
-- [ ] Phase 6 — Certificate download
-- [ ] Phase 7 — Extra polish
-
-Per the guide's Golden Rule 2: don't start the next phase until the
-current one is fully complete and pushed.
+- Student sessions use a custom signed token (sessionStorage), not Supabase Auth — that's what student-login issues.
+- Admin sessions use real Supabase Auth (supabase.auth.signInWithPassword).
+- Seed test student: username ali.raza.
